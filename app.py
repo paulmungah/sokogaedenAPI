@@ -1,7 +1,12 @@
-from flask import *
+from flask import * 
+import os
 import pymysql
+import bcrypt
 # create a flask application and give it an name
 app = Flask(__name__) 
+
+# configure the location to where your product images will saved on your application
+app.config["UPLOAD_FOLDER"]="static/images"
 
 
 
@@ -17,6 +22,9 @@ def signup():
 
         # by use of the print function lets print all those details sent with the upcoming request
         # print(username, email , password,phone)
+
+        # hash the password
+        hashed_password = bcrypt.hashpw(password.encode("utf-8"),bcrypt.gensalt())
 
         # establish a connection between  flask/python and mysql
         connection = pymysql.connect(host="localhost", user="root", password="",database="sokogarden")
@@ -74,6 +82,70 @@ def login():
         # there must be a user so we create a variable that will hold detals of the user fetched from the database 
         user=cursor.fetchone()
         return jsonify({"message":"user login successfully","user":user}) 
+# below is the route for adding products
+@app.route("/api/add_product",methods=["POST"])
+def Addproducts():
+    if request.method == "POST":
+        #  extract the data entered on the form
+        product_name = request.form["product_name"]
+        product_description=request.form["product_description"]
+        product_cost = request.form["product_cost"]
+        # for the product photo we shall fetch ot from files shown below
+        product_photo = request.files["product_photo"]
+
+        # extract the filename of the product photo
+        filename = product_photo.filename
+
+        # by use of the os module we can extract the file path where the images is currently
+        photo_path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
+
+        # print("This is the photo path:",photo_path)
+        # save the product photo image into the new location
+        product_photo.save(photo_path)
+
+        # print(product_name,product_description,product_cost,product_photo)
+
+        # establish a connection to the db
+        connection = pymysql.connect(host = "localhost", user = "root", password = "", database ="sokogarden")
+
+        # create a cursor
+        cursor = connection.cursor()
+
+        # structure sql query that insert the products details
+        sql = "INSERT INTO product_details(product_name, product_description, product_cost, product_photo) VALUES (%s, %s, %s, %s)"
+
+        # create a tuple that will hold the data from the which are current hold onto the different variable
+
+        data = (product_name,product_description,product_cost,filename)
+
+        # execute the sql
+        cursor.execute(sql,data)
+
+        # commit the changes to the database 
+        connection.commit()
+
+
+        return jsonify({"message":"Product added"})
+    
+    # below is the route for fetching products
+@app.route("/api/get_product")
+def get_products():
+        connection = pymysql.connect(host = "localhost",user = "root", password ="", database = "sokogarden")
+        # cretae a cursor 
+        cursor = connection.cursor()
+
+        # structure thr query to fetch all the products from the table products_details 
+        sql = "SELECT * FROM product_details"
+
+        # execute the qoery 
+        cursor.execute(sql)
+
+        # Create a variable that hold the data fetched from the table
+        products = cursor.fetchall()
+
+        return jsonify(products)
+
+
         
     
 
